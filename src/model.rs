@@ -112,7 +112,7 @@ impl Labels {
             v.push((Arc::from(k), Arc::from(val)));
         }
         v.sort_by(|a, b| a.0.cmp(&b.0));
-        if v.windows(2).any(|w| w[0].0 == w[1].0) {
+        if v.windows(2).any(|w| matches!(w, [a, b] if a.0 == b.0)) {
             return Err(Error::invalid("duplicate label name"));
         }
         Ok(Self(v.into_boxed_slice()))

@@ -460,19 +460,16 @@ fn crash_writer(dir: &Path) -> Result<()> {
         ..Options::default()
     };
     let db = Db::open(dir, opts)?;
-    let labels: Vec<Labels> = (0..cepheid::crash::SERIES)
-        .map(|i| Labels::from_pairs([("__name__", "crash".to_owned()), ("n", i.to_string())]))
-        .collect();
     let mut next = cepheid::crash::recovered_batches(&db)?;
     loop {
-        let rows: Vec<Row> = cepheid::crash::batch(next)
+        let rows = cepheid::crash::batch(next)
             .into_iter()
-            .map(|(i, t, v)| Row {
-                labels: labels[i].clone(),
-                t,
-                v,
+            .map(|(i, t, v)| {
+                let labels =
+                    Labels::from_pairs([("__name__", "crash".to_owned()), ("n", i.to_string())]);
+                Ok(Row { labels, t, v })
             })
-            .collect();
+            .collect::<Result<Vec<Row>>>()?;
         db.append(&rows)?;
         next += 1;
         println!("ok {next}");

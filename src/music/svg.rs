@@ -5,7 +5,7 @@ use std::fmt::Write;
 use super::{Inst, Score};
 
 const W: f64 = 1200.0;
-const LEFT: f64 = 84.0;
+const LEFT: f64 = 124.0;
 const RIGHT: f64 = 24.0;
 const ACCENT: &str = "#ff8fb8";
 
@@ -68,7 +68,7 @@ pub fn render(score: &Score, title: &str) -> String {
         (
             "latency",
             score.bars.iter().map(|b| b.latency).collect(),
-            "p95".into(),
+            "p95 s".into(),
         ),
         (
             "errors",
@@ -131,7 +131,12 @@ pub fn render(score: &Score, title: &str) -> String {
             Inst::Sub => ("#6a6a6a", e.dur),
         };
         let detuned = (e.midi - e.midi.round()).abs() > 0.02;
-        let (x0, w) = (x(e.t), (shown / length * plot_w).max(1.5));
+        let x0 = x(e.t);
+        if x0 >= W - RIGHT {
+            continue;
+        }
+        // Notes that ring on past the end of the piece are cut at the edge of the plot.
+        let w = (shown / length * plot_w).max(1.5).min(W - RIGHT - x0);
         let yy = y(e.midi) - 1.6;
         if detuned {
             let _ = writeln!(
@@ -157,10 +162,12 @@ pub fn render(score: &Score, title: &str) -> String {
         );
         let _ = writeln!(
             s,
-            r#"<rect x="{x0:.1}" y="{mood_top:.1}" width="{w:.1}" height="10" fill="{ACCENT}" opacity="{:.2}"/>"#,
-            0.06 + 0.9 * b.sour
+            r#"<rect x="{x0:.1}" y="{mood_top:.1}" width="{w:.1}" height="10" fill="{ACCENT}" opacity="{:.2}"><title>{}</title></rect>"#,
+            0.06 + 0.9 * b.sour,
+            esc(&b.text)
         );
-        if b.text != last {
+        let tag = tuning_tag(b.sour, b.active);
+        if tag != last {
             let row = if last.is_empty() || i % 2 == 0 {
                 0.0
             } else {
@@ -170,18 +177,29 @@ pub fn render(score: &Score, title: &str) -> String {
                 s,
                 r#"<text x="{x0:.1}" y="{:.1}">{}</text>"#,
                 mood_top + 26.0 + row,
-                esc(&b.text)
+                esc(tag)
             );
-            last.clone_from(&b.text);
+            last = tag.to_owned();
         }
     }
     let _ = writeln!(
         s,
-        r#"<text x="{LEFT}" y="{:.1}" style="fill:#5a5a5a">pink bars: how far out of tune the harmony is. dashed notes: detuned.</text>"#,
+        r#"<text x="{LEFT}" y="{:.1}" style="fill:#5a5a5a">pink strip: how far out of tune the harmony is, in words below. dashed notes: detuned.</text>"#,
         height - 8.0
     );
     s.push_str("</svg>\n");
     s
+}
+
+/// The same words as the page uses for how far out of tune the harmony is.
+fn tuning_tag(sour: f64, active: bool) -> &'static str {
+    match sour {
+        _ if !active => "silent",
+        s if s < 0.05 => "in tune",
+        s if s < 0.35 => "fraying",
+        s if s < 0.7 => "out of tune",
+        _ => "badly out of tune",
+    }
 }
 
 fn fmt(v: f64) -> String {
