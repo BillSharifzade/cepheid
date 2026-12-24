@@ -51,7 +51,7 @@ rank `q * total`. Counts are first made monotonic, and buckets with the same bou
 The result is the upper bound of the highest finite bucket when the rank falls in the `+Inf`
 bucket, the first bucket's upper bound when that is not positive, `-Inf` for `q < 0` and
 `+Inf` for `q > 1`. There is no result when the `+Inf` bucket is missing, there are fewer than
-two buckets, or the total is zero.
+two buckets, the total is zero, or `q` is NaN.
 
 **Arithmetic** works on numbers, on a vector and a number (either order), and on two vectors.
 Two vectors are matched one to one on their labels without the metric name. If two series on
