@@ -152,6 +152,18 @@ impl ServerHandle {
     }
 }
 
+/// Binds the first free port in `ports` on `host`.
+pub fn bind_in_range(host: &str, ports: std::ops::RangeInclusive<u16>) -> Result<TcpListener> {
+    let mut last = None;
+    for port in ports {
+        match TcpListener::bind((host, port)) {
+            Ok(l) => return Ok(l),
+            Err(e) => last = Some(e),
+        }
+    }
+    Err(last.map_or_else(|| Error::invalid("empty port range"), Error::Io))
+}
+
 /// Starts serving on `listener` in a background thread.
 pub fn serve(
     listener: TcpListener,
@@ -667,7 +679,6 @@ fn decode_chunked(src: &mut dyn ByteSource, max_body: usize) -> Result<Vec<u8>> 
 mod tests {
     use super::*;
     use proptest::prelude::*;
-    use std::net::TcpListener;
 
     struct Mem(Vec<u8>, Vec<u8>);
     impl ByteSource for Mem {
@@ -736,7 +747,7 @@ mod tests {
     }
 
     fn start(cfg: ServerConfig) -> ServerHandle {
-        let l = TcpListener::bind("127.0.0.1:0").unwrap();
+        let l = bind_in_range("127.0.0.1", 41702..=41719).unwrap();
         let h: Arc<dyn Handler> = Arc::new(|r: &Request| match r.path.as_str() {
             "/echo" => Response::new(200, "application/octet-stream", r.body.clone()),
             "/panic" => std::panic::panic_any("boom"),
@@ -896,7 +907,7 @@ mod tests {
     #[test]
     fn the_client_handles_chunked_and_hostile_servers() {
         let serve_once = |payload: Vec<u8>| {
-            let l = TcpListener::bind("127.0.0.1:0").unwrap();
+            let l = bind_in_range("127.0.0.1", 41702..=41719).unwrap();
             let port = l.local_addr().unwrap().port();
             std::thread::spawn(move || {
                 if let Ok((mut s, _)) = l.accept() {

@@ -73,13 +73,11 @@ fn histograms() -> impl Strategy<Value = Raw> {
         let mut data: Vec<Vec<(i64, f64)>> = vec![Vec::new(); 8];
         for (dt, obs) in steps {
             t += dt;
-            for job in 0..2 {
-                for b in 0..4 {
-                    cum[job][b] += f64::from(obs.get(job * 4 + b).copied().unwrap_or(0));
-                }
+            for (job, counts) in cum.iter_mut().enumerate() {
                 let mut acc = 0.0;
-                for b in 0..4 {
-                    acc += cum[job][b];
+                for (b, count) in counts.iter_mut().enumerate() {
+                    *count += f64::from(obs.get(job * 4 + b).copied().unwrap_or(0));
+                    acc += *count;
                     data[job * 4 + b].push((t, acc));
                 }
             }
@@ -315,7 +313,7 @@ proptest! {
         assert_same(&run(&db, &q, start, end, step), &want, &q);
 
         let q = "sum(c)";
-        let want = sum_by(per_series(&raw, "c", &ts, |s, t| ref_instant(s, t)), &[]);
+        let want = sum_by(per_series(&raw, "c", &ts, ref_instant), &[]);
         assert_same(&run(&db, q, start, end, step), &want, q);
 
         let q = format!("sum(increase(c[{window_s}s])) / 2");

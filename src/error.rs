@@ -24,16 +24,20 @@ pub enum Error {
 pub type Result<T> = std::result::Result<T, Error>;
 
 impl Error {
-    pub(crate) fn corrupt(msg: impl Into<String>) -> Self {
+    /// A [`Error::Corrupt`] from any message.
+    pub fn corrupt(msg: impl Into<String>) -> Self {
         Self::Corrupt(msg.into())
     }
-    pub(crate) fn invalid(msg: impl Into<String>) -> Self {
+    /// An [`Error::Invalid`] from any message.
+    pub fn invalid(msg: impl Into<String>) -> Self {
         Self::Invalid(msg.into())
     }
-    pub(crate) fn limit(msg: impl Into<String>) -> Self {
+    /// An [`Error::Limit`] from any message.
+    pub fn limit(msg: impl Into<String>) -> Self {
         Self::Limit(msg.into())
     }
-    pub(crate) fn query(msg: impl Into<String>) -> Self {
+    /// An [`Error::Query`] from any message.
+    pub fn query(msg: impl Into<String>) -> Self {
         Self::Query(msg.into())
     }
 }

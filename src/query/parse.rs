@@ -262,6 +262,16 @@ fn lex_string(src: &str, start: usize) -> Result<(String, usize)> {
     Err(Error::query("unterminated string"))
 }
 
+/// Parses a duration such as `90s`, `5m` or `1h30m` into milliseconds.
+pub fn parse_duration(s: &str) -> Result<i64> {
+    match lex(s.trim())?.as_slice() {
+        [(Tok::Dur(ms), _)] if *ms > 0 => Ok(*ms),
+        _ => Err(Error::invalid(format!(
+            "{s:?} is not a duration such as 5s, 10m or 2h"
+        ))),
+    }
+}
+
 struct Parser {
     toks: Vec<(Tok, usize)>,
     pos: usize,
@@ -709,6 +719,16 @@ mod tests {
             "\"str\"",
         ] {
             assert!(parse(bad).is_err(), "accepted {bad:?}");
+        }
+    }
+
+    #[test]
+    fn durations() {
+        assert_eq!(parse_duration("90s").unwrap(), 90_000);
+        assert_eq!(parse_duration(" 1h30m ").unwrap(), 5_400_000);
+        assert_eq!(parse_duration("15d").unwrap(), 15 * 86_400_000);
+        for bad in ["", "5", "0s", "5x", "1s 2s", "-5s", "500d", "s"] {
+            assert!(parse_duration(bad).is_err(), "{bad:?}");
         }
     }
 

@@ -58,10 +58,10 @@ pub fn list_segments(dir: &Path) -> Result<Vec<u64>> {
     for entry in fs::read_dir(dir)? {
         let name = entry?.file_name();
         let name = name.to_string_lossy();
-        if let Some(stem) = name.strip_suffix(".wal") {
-            if let Ok(n) = stem.parse::<u64>() {
-                out.push(n);
-            }
+        if let Some(stem) = name.strip_suffix(".wal")
+            && let Ok(n) = stem.parse::<u64>()
+        {
+            out.push(n);
         }
     }
     out.sort_unstable();

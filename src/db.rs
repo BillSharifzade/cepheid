@@ -40,7 +40,7 @@ impl Default for QueryLimits {
     fn default() -> Self {
         Self {
             max_series: 20_000,
-            max_samples: 50_000_000,
+            max_samples: 5_000_000,
             max_steps: 11_000,
             timeout: Duration::from_secs(20),
             lookback_ms: 300_000,

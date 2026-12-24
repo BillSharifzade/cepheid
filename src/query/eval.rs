@@ -33,6 +33,11 @@ enum Val {
     Vector(Vec<Out>),
 }
 
+/// A series with its samples, ready to evaluate.
+type Loaded = (Labels, Vec<(Ts, f64)>);
+/// One histogram bucket: its upper bound and its points.
+type Bucket = (f64, Vec<(u32, f64)>);
+
 struct Ctx<'a> {
     db: &'a Db,
     start: Ts,
@@ -137,7 +142,7 @@ impl Ctx<'_> {
     }
 
     /// Loads every series of a selector with its samples in `[start - back, end]`.
-    fn load(&mut self, sel: &Selector, back: Ts) -> Result<Vec<(Labels, Vec<(Ts, f64)>)>> {
+    fn load(&mut self, sel: &Selector, back: Ts) -> Result<Vec<Loaded>> {
         let (min_t, max_t) = (self.start.saturating_sub(back), self.end());
         let chunks = self.db.select(&sel.matchers, min_t, max_t)?;
         let mut out = Vec::with_capacity(chunks.len());
@@ -167,10 +172,10 @@ impl Ctx<'_> {
                 while samples.get(j).is_some_and(|s| s.0 <= t) {
                     j += 1;
                 }
-                if let Some((st, v)) = j.checked_sub(1).and_then(|k| samples.get(k)) {
-                    if *st > t.saturating_sub(lookback) {
-                        pts.push((i, *v));
-                    }
+                if let Some((st, v)) = j.checked_sub(1).and_then(|k| samples.get(k))
+                    && *st > t.saturating_sub(lookback)
+                {
+                    pts.push((i, *v));
                 }
             }
             self.spend(pts.len())?;
@@ -195,15 +200,15 @@ impl Ctx<'_> {
                 }
                 let window = samples.get(lo..hi).unwrap_or_default();
                 self.spend(window.len())?;
-                if let (Some(first), Some(last)) = (window.first(), window.last()) {
-                    if window.len() >= 2 {
-                        let inc = counter_increase(window);
-                        let v = match func {
-                            RangeFn::Increase => inc,
-                            RangeFn::Rate => inc / ((last.0 - first.0) as f64 / 1000.0),
-                        };
-                        pts.push((i, v));
-                    }
+                if let (Some(first), Some(last)) = (window.first(), window.last())
+                    && window.len() >= 2
+                {
+                    let inc = counter_increase(window);
+                    let v = match func {
+                        RangeFn::Increase => inc,
+                        RangeFn::Rate => inc / ((last.0 - first.0) as f64 / 1000.0),
+                    };
+                    pts.push((i, v));
                 }
             }
             outs.push(Out {
@@ -250,7 +255,7 @@ impl Ctx<'_> {
             Val::Vector(v) => v,
             Val::Scalar(_) => return Err(Error::query("histogram_quantile needs buckets")),
         };
-        let mut groups: BTreeMap<Labels, Vec<(f64, Vec<(u32, f64)>)>> = BTreeMap::new();
+        let mut groups: BTreeMap<Labels, Vec<Bucket>> = BTreeMap::new();
         for o in outs {
             let Some(le) = o.labels.get("le").and_then(parse_le) else {
                 continue;
@@ -438,7 +443,9 @@ mod tests {
     use crate::db::{Options, Row};
     use crate::query::parse::parse;
 
-    fn db_with(rows: &[(&[(&str, &str)], i64, f64)]) -> (tempfile::TempDir, Db) {
+    type TestRow<'a> = (&'a [(&'a str, &'a str)], i64, f64);
+
+    fn db_with(rows: &[TestRow<'_>]) -> (tempfile::TempDir, Db) {
         let dir = tempfile::tempdir().unwrap();
         let db = Db::open(dir.path(), Options::default()).unwrap();
         let rows: Vec<Row> = rows
@@ -503,7 +510,7 @@ mod tests {
 
     #[test]
     fn aggregation_and_arithmetic() {
-        let rows: Vec<(&[(&str, &str)], i64, f64)> = vec![
+        let rows: Vec<TestRow<'_>> = vec![
             (&[("__name__", "m"), ("a", "x"), ("b", "1")], 1000, 1.0),
             (&[("__name__", "m"), ("a", "x"), ("b", "2")], 1000, 2.0),
             (&[("__name__", "m"), ("a", "y"), ("b", "1")], 1000, 10.0),
@@ -528,7 +535,7 @@ mod tests {
 
     #[test]
     fn many_to_many_matching_is_an_error() {
-        let rows: Vec<(&[(&str, &str)], i64, f64)> = vec![
+        let rows: Vec<TestRow<'_>> = vec![
             (&[("__name__", "m"), ("a", "x")], 1000, 1.0),
             (&[("__name__", "n"), ("a", "x")], 1000, 1.0),
             (&[("__name__", "m"), ("a", "y")], 1000, 1.0),
