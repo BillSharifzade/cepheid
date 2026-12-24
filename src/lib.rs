@@ -9,6 +9,7 @@ pub mod error;
 pub mod index;
 pub mod model;
 pub mod query;
+pub mod textfmt;
 pub mod wal;
 
 pub use error::{Error, Result};
