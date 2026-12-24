@@ -1,0 +1,349 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>cepheid</title>
+<style nonce="__NONCE__">
+:root{--bg:#0b0b0c;--fg:#e4e4e4;--mute:#9a9a9a;--dim:#6c6c6c;--rule:#242424;--accent:#ff8fb8;color-scheme:dark}
+*{box-sizing:border-box}
+html{background:var(--bg);color:var(--fg);font:14px/1.6 "JetBrains Mono",ui-monospace,"SF Mono",Menlo,Consolas,monospace}
+body{margin:0 auto;max-width:980px;padding:40px 24px 64px}
+h1,h2,h3,p{margin:0}
+header{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 24px;padding-bottom:20px;border-bottom:1px solid var(--rule)}
+h1{font-size:18px;font-weight:600;letter-spacing:.02em}
+.sub,.meta{color:var(--mute);font-size:12px}
+header .meta{margin-left:auto}
+section{padding:28px 0;border-bottom:1px solid var(--rule)}
+.label{font-size:11px;font-weight:400;text-transform:uppercase;letter-spacing:.14em;color:var(--dim);margin-bottom:14px}
+.say{font-size:24px;line-height:1.35;max-width:30em;min-height:2.7em}
+.say b{font-weight:400;color:var(--accent)}
+.controls{display:flex;flex-wrap:wrap;align-items:center;gap:12px 20px;margin-top:22px}
+button{font:inherit;color:var(--fg);background:none;border:1px solid var(--mute);padding:7px 18px;cursor:pointer;border-radius:0}
+button:hover{border-color:var(--fg)}
+button[aria-pressed=true]{border-color:var(--accent);color:var(--accent)}
+:focus-visible{outline:2px solid var(--accent);outline-offset:3px}
+label{color:var(--mute);font-size:12px}
+input[type=range]{accent-color:var(--accent);width:160px;vertical-align:middle}
+input[type=text]{font:inherit;color:var(--fg);background:none;border:0;border-bottom:1px solid var(--mute);padding:6px 0;width:100%;border-radius:0}
+canvas{width:100%;height:220px;display:block;border-top:1px solid var(--rule);border-bottom:1px solid var(--rule)}
+.charts{display:grid;grid-template-columns:repeat(3,1fr);gap:32px}
+.chart svg{width:100%;height:96px;display:block;overflow:visible}
+.chart h3{font-size:11px;font-weight:400;text-transform:uppercase;letter-spacing:.14em;color:var(--dim)}
+.val{font-size:22px;margin:2px 0 8px}
+.chart .axis{display:flex;justify-content:space-between;color:var(--dim);font-size:11px}
+path.line{fill:none;stroke:var(--fg);stroke-width:1.4;vector-effect:non-scaling-stroke}
+.chart.err path.line{stroke:var(--accent)}
+path.fill{fill:var(--fg);opacity:.06}
+.chart.err path.fill{fill:var(--accent)}
+ol{list-style:none;margin:0;padding:0;font-size:12px;color:var(--mute)}
+ol li{display:grid;grid-template-columns:70px 1fr auto;gap:12px;padding:5px 0;border-top:1px solid var(--rule)}
+ol li:first-child{border-top:0}
+ol li span:nth-child(2){color:var(--fg)}
+details summary{cursor:pointer;color:var(--mute)}
+.qres{margin-top:16px;font-size:12px}
+.qres div{display:grid;grid-template-columns:1fr auto;gap:16px;padding:5px 0;border-top:1px solid var(--rule)}
+.qres .err{color:var(--accent)}
+footer{padding-top:24px;color:var(--dim);font-size:12px;display:flex;flex-wrap:wrap;gap:8px 24px}
+a{color:var(--mute)}a:hover{color:var(--fg)}
+.sr{position:absolute;left:-9999px}
+@media (max-width:720px){body{padding:24px 16px}.charts{grid-template-columns:1fr;gap:24px}.say{font-size:20px}header .meta{margin-left:0;width:100%}}
+</style>
+</head>
+<body>
+<header>
+  <h1>cepheid</h1>
+  <p class="sub">a metrics database you can listen to</p>
+  <p class="meta" id="conn" role="status">connecting</p>
+</header>
+<main>
+<section aria-labelledby="h-now">
+  <h2 class="label" id="h-now">now</h2>
+  <p class="say" id="say" aria-live="polite">Waiting for data.</p>
+  <div class="controls">
+    <button id="listen" type="button" aria-pressed="false">listen</button>
+    <span><label for="vol">volume</label> <input id="vol" type="range" min="0" max="100" value="40"></span>
+    <span class="meta" id="sound">sound is off. nothing plays until you press listen.</span>
+  </div>
+</section>
+<section aria-labelledby="h-roll">
+  <h2 class="label" id="h-roll">the score, as it plays</h2>
+  <canvas id="roll" role="img" aria-label="Piano roll of the notes being played. The log below says the same in words."></canvas>
+  <p class="meta" style="margin-top:8px">pink notes are bells, one per pulse. grey are the chord. dashed outlines are notes pulled out of tune by errors.</p>
+</section>
+<section aria-labelledby="h-sig">
+  <h2 class="label" id="h-sig">the signals, last 15 minutes</h2>
+  <div class="charts">
+    <div class="chart" id="c-traffic"><h3>traffic</h3><p class="val" id="v-traffic">-</p><svg viewBox="0 0 300 96" preserveAspectRatio="none" role="img" aria-label="traffic over 15 minutes"><path class="fill"></path><path class="line"></path></svg><p class="axis"><span id="a-traffic-lo"></span><span id="a-traffic-hi"></span></p></div>
+    <div class="chart" id="c-latency"><h3>latency p95</h3><p class="val" id="v-latency">-</p><svg viewBox="0 0 300 96" preserveAspectRatio="none" role="img" aria-label="latency over 15 minutes"><path class="fill"></path><path class="line"></path></svg><p class="axis"><span id="a-latency-lo"></span><span id="a-latency-hi"></span></p></div>
+    <div class="chart err" id="c-errors"><h3>errors</h3><p class="val" id="v-errors">-</p><svg viewBox="0 0 300 96" preserveAspectRatio="none" role="img" aria-label="error ratio over 15 minutes"><path class="fill"></path><path class="line"></path></svg><p class="axis"><span id="a-errors-lo"></span><span id="a-errors-hi"></span></p></div>
+  </div>
+</section>
+<section aria-labelledby="h-log">
+  <h2 class="label" id="h-log">what the music said, bar by bar</h2>
+  <ol id="log"></ol>
+</section>
+<section aria-labelledby="h-q">
+  <h2 class="label" id="h-q">query</h2>
+  <details>
+    <summary>run a query against the stored data</summary>
+    <form id="qform" style="margin-top:16px">
+      <label for="q" class="sr">query</label>
+      <input type="text" id="q" value="sum by (route) (rate(http_requests_total[1m]))" spellcheck="false" autocomplete="off">
+    </form>
+    <div class="qres" id="qres" aria-live="polite"></div>
+  </details>
+</section>
+</main>
+<footer>
+  <a href="/api/render.wav?from=now-10m&amp;to=now&amp;duration=30&amp;rate=22050&amp;mono=1" download="cepheid.wav">download the last 10 minutes as a 30 second WAV</a>
+  <a href="/metrics">/metrics</a>
+  <a href="/api/status">/api/status</a>
+</footer>
+<script nonce="__NONCE__">
+"use strict";
+const $ = (s) => document.querySelector(s);
+const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
+const BAR = 4;
+let cfg = null;            // queries from /api/status
+let inst = null, master = 0.5;
+let lastBar = -1;          // newest bar already scheduled
+let nextStart = 0;         // clock time at which the next bar begins
+const shown = [];          // {t, dur, midi, vel, inst, pan} on the page clock
+let audio = null;          // {ctx, out, ...} once listening
+
+const clock = () => (audio ? audio.ctx.currentTime : performance.now() / 1000);
+
+async function getJSON(path) {
+  const r = await fetch(path, {cache: "no-store"});
+  const j = await r.json();
+  if (!r.ok) throw new Error(j.error || r.statusText);
+  return j;
+}
+
+// ---------------------------------------------------------------- envelope (same formula as the renderer)
+function env(d, dur, s) {
+  const a = s < d.attack ? 0.5 - 0.5 * Math.cos(Math.PI * s / d.attack) : 1;
+  const k = d.tau > 0 ? Math.exp(-s / d.tau) : 1;
+  const r = s <= dur ? 1 : s >= dur + d.release ? 0 : 0.5 + 0.5 * Math.cos(Math.PI * (s - dur) / d.release);
+  return a * k * r;
+}
+const curves = new Map();
+function curve(name, d, dur) {
+  const key = name + ":" + dur.toFixed(2);
+  let c = curves.get(key);
+  if (!c) {
+    const total = dur + d.release;
+    const n = Math.min(2400, Math.max(32, Math.ceil(total / Math.min(d.attack / 8, 0.02))));
+    c = new Float32Array(n);
+    for (let i = 0; i < n; i++) c[i] = env(d, dur, i / (n - 1) * total);
+    curves.set(key, c);
+    if (curves.size > 200) curves.delete(curves.keys().next().value);
+  }
+  return c;
+}
+
+// ---------------------------------------------------------------- audio
+function room(ctx) {
+  // A decaying noise burst with a fixed seed: the same room every time.
+  const len = Math.floor(ctx.sampleRate * 3.2), buf = ctx.createBuffer(2, len, ctx.sampleRate);
+  let s = 12345;
+  const rnd = () => ((s = (s * 1664525 + 1013904223) >>> 0) / 4294967296) * 2 - 1;
+  for (let ch = 0; ch < 2; ch++) {
+    const d = buf.getChannelData(ch);
+    for (let i = 0; i < len; i++) d[i] = rnd() * Math.exp(-i / ctx.sampleRate / 0.75) * (1 - Math.exp(-i / ctx.sampleRate / 0.02));
+  }
+  return buf;
+}
+
+function startAudio() {
+  const ctx = new (window.AudioContext || window.webkitAudioContext)();
+  const volume = ctx.createGain();
+  const limiter = ctx.createDynamicsCompressor();
+  limiter.threshold.value = -10; limiter.knee.value = 10; limiter.ratio.value = 8;
+  limiter.attack.value = 0.01; limiter.release.value = 0.3;
+  const bus = ctx.createGain(), wet = ctx.createGain(), dry = ctx.createGain(), conv = ctx.createConvolver();
+  conv.buffer = room(ctx); wet.gain.value = 0.22; dry.gain.value = 0.85;
+  bus.connect(dry); bus.connect(conv); conv.connect(wet);
+  dry.connect(limiter); wet.connect(limiter); limiter.connect(volume); volume.connect(ctx.destination);
+  audio = {ctx, bus, volume};
+  setVolume();
+  ctx.resume();
+}
+
+function setVolume() {
+  if (!audio) return;
+  const v = $("#vol").value / 100;
+  audio.volume.gain.setTargetAtTime(v * v * 2, audio.ctx.currentTime, 0.05);
+}
+
+function play(ev, when, dur) {
+  const {ctx, bus} = audio, d = inst[ev.inst];
+  const total = dur + d.release;
+  const g = ctx.createGain();
+  g.gain.setValueAtTime(0, when);
+  g.gain.setValueCurveAtTime(curve(ev.inst, d, dur), when, total);
+  const pan = ctx.createStereoPanner(); pan.pan.value = ev.pan;
+  g.connect(pan); pan.connect(bus);
+  for (const [ratio, amp] of d.partials) {
+    const f = ev.hz * ratio;
+    if (f >= 0.45 * ctx.sampleRate) continue;
+    const o = ctx.createOscillator(), pg = ctx.createGain();
+    o.frequency.value = f; pg.gain.value = amp * ev.vel * d.gain * master;
+    o.connect(pg); pg.connect(g);
+    o.start(when); o.stop(when + total + 0.05);
+  }
+}
+
+// ---------------------------------------------------------------- scheduling
+function schedule(score) {
+  inst = score.instruments; master = score.master_gain;
+  const bars = score.bars;
+  const fresh = bars.filter((b) => b.index > lastBar);
+  if (!fresh.length) return;
+  const take = lastBar < 0 ? fresh.slice(-1) : fresh;
+  const first = bars[0].index, t0 = bars[0].t0;
+  for (const b of take) {
+    const start = Math.max(nextStart, clock() + 0.3);
+    const rel = b.t0 - t0;
+    for (const e of score.events) {
+      if (e.t < rel - 1e-9 || e.t >= rel + score.bar_secs - 1e-9) continue;
+      const when = start + (e.t - rel);
+      shown.push({...e, when});
+      if (audio) play(e, when, e.dur);
+    }
+    nextStart = start + score.bar_secs;
+    lastBar = b.index;
+    note(b, start);
+  }
+  while (shown.length && shown[0].when + shown[0].dur + 4 < clock() - 40) shown.shift();
+}
+
+const fmtT = (ms) => new Date(ms).toTimeString().slice(0, 8);
+function fmtTraffic(v) { return v == null ? "-" : v >= 1000 ? (v / 1000).toFixed(1) + "k/s" : v.toFixed(v < 10 ? 1 : 0) + "/s"; }
+function fmtLat(v) { return v == null ? "-" : v < 1 ? (v * 1000).toFixed(v < 0.01 ? 1 : 0) + " ms" : v.toFixed(2) + " s"; }
+function fmtErr(v) { return v == null ? "-" : (v * 100).toFixed(v < 0.1 ? 1 : 0) + " %"; }
+
+function note(b, start) {
+  const delay = Math.max(0, (start - clock()) * 1000);
+  setTimeout(() => {
+    const say = $("#say");
+    if (say.dataset.text !== b.text) { say.dataset.text = b.text; say.textContent = b.text; }
+    const li = document.createElement("li");
+    const t = document.createElement("span"), m = document.createElement("span"), n = document.createElement("span");
+    t.textContent = fmtT(Date.now()); m.textContent = b.text;
+    n.textContent = `${fmtTraffic(b.traffic)} · ${fmtLat(b.latency)} · ${fmtErr(b.errors)}`;
+    li.append(t, m, n);
+    const log = $("#log");
+    log.prepend(li);
+    while (log.children.length > 8) log.lastChild.remove();
+  }, delay);
+}
+
+async function pollScore() {
+  try {
+    schedule(await getJSON(`/api/score?bars=8&bar=${BAR}`));
+    $("#conn").textContent = "live";
+  } catch (e) { $("#conn").textContent = "error: " + e.message; }
+}
+
+// ---------------------------------------------------------------- roll
+function drawRoll() {
+  const cv = $("#roll"), dpr = devicePixelRatio || 1;
+  const w = cv.clientWidth, h = cv.clientHeight;
+  if (cv.width !== Math.round(w * dpr)) { cv.width = Math.round(w * dpr); cv.height = Math.round(h * dpr); }
+  const g = cv.getContext("2d");
+  g.setTransform(dpr, 0, 0, dpr, 0, 0);
+  g.clearRect(0, 0, w, h);
+  const span = 36, ahead = 8, now = clock();
+  const x = (t) => (t - (now - span)) / (span + ahead) * w;
+  const y = (m) => h - 8 - (m - 34) / (98 - 34) * (h - 16);
+  g.strokeStyle = "#242424"; g.lineWidth = 1;
+  for (const m of [36, 48, 60, 72, 84, 96]) { g.beginPath(); g.moveTo(0, y(m)); g.lineTo(w, y(m)); g.stroke(); }
+  const accent = "#ff8fb8";
+  for (const e of shown) {
+    const len = e.inst === "bell" || e.inst === "glass" ? 1.4 : e.dur;
+    const x0 = x(e.when), x1 = x(e.when + len);
+    if (x1 < 0 || x0 > w) continue;
+    const alive = now >= e.when && now <= e.when + e.dur + 1;
+    const detuned = Math.abs(e.midi - Math.round(e.midi)) > 0.02;
+    g.globalAlpha = Math.min(1, 0.3 + e.vel * 1.5) * (alive ? 1 : 0.7);
+    if (detuned) { g.strokeStyle = accent; g.setLineDash([3, 2]); g.strokeRect(x0, y(e.midi) - 2, Math.max(2, x1 - x0), 4); g.setLineDash([]); }
+    else { g.fillStyle = e.inst === "bell" || e.inst === "glass" ? accent : e.inst === "sub" ? "#6a6a6a" : "#a8a8a8"; g.fillRect(x0, y(e.midi) - 2, Math.max(2, x1 - x0), 4); }
+  }
+  g.globalAlpha = 1;
+  g.strokeStyle = "#e4e4e4"; g.beginPath(); g.moveTo(x(now), 0); g.lineTo(x(now), h); g.stroke();
+}
+function frame() { drawRoll(); if (reduced) setTimeout(frame, 500); else requestAnimationFrame(frame); }
+
+// ---------------------------------------------------------------- charts
+async function charts() {
+  if (!cfg) return;
+  const defs = [["traffic", fmtTraffic], ["latency", fmtLat], ["errors", fmtErr]];
+  for (const [name, fmt] of defs) {
+    try {
+      const j = await getJSON(`/api/query?query=${encodeURIComponent(cfg.queries[name])}&start=now-15m&end=now&step=5s`);
+      const pts = (j.data.result[0] || {values: []}).values.map(([t, v]) => [t, Number(v)]).filter((p) => isFinite(p[1]));
+      const el = $("#c-" + name), svg = el.querySelector("svg");
+      if (!pts.length) { $("#v-" + name).textContent = "-"; svg.querySelectorAll("path").forEach((p) => p.setAttribute("d", "")); continue; }
+      const max = Math.max(...pts.map((p) => p[1])) || 1, min = 0;
+      const t0 = pts[0][0], t1 = pts[pts.length - 1][0] || t0 + 1;
+      const X = (t) => ((t - t0) / Math.max(1, t1 - t0) * 300).toFixed(1), Y = (v) => (92 - (v - min) / (max - min || 1) * 88).toFixed(1);
+      const d = pts.map((p, i) => (i ? "L" : "M") + X(p[0]) + " " + Y(p[1])).join(" ");
+      const [line, fill] = [svg.querySelector(".line"), svg.querySelector(".fill")];
+      line.setAttribute("d", d); fill.setAttribute("d", d + ` L300 96 L0 96 Z`);
+      $("#v-" + name).textContent = fmt(pts[pts.length - 1][1]);
+      const span = t1 - t0;
+      $("#a-" + name + "-lo").textContent = (span >= 120 ? Math.round(span / 60) + " min" : Math.round(span) + " s") + " ago";
+      $("#a-" + name + "-hi").textContent = "max " + fmt(max);
+      svg.setAttribute("aria-label", `${name} over 15 minutes, now ${fmt(pts[pts.length - 1][1])}, highest ${fmt(max)}`);
+    } catch (e) { $("#v-" + name).textContent = "-"; }
+  }
+}
+
+async function status() {
+  try {
+    const s = await getJSON("/api/status");
+    cfg = s;
+    const t = s.targets[0];
+    $("#conn").textContent = `${s.series} series · ${s.ingested} samples${t ? " · " + (t.up ? "target up" : "target down") : ""}`;
+  } catch (e) { $("#conn").textContent = "error: " + e.message; }
+}
+
+// ---------------------------------------------------------------- query box
+$("#qform").addEventListener("submit", async (ev) => {
+  ev.preventDefault();
+  const out = $("#qres"); out.replaceChildren();
+  try {
+    const j = await getJSON("/api/query?query=" + encodeURIComponent($("#q").value) + "&time=now");
+    if (!j.data.result.length) { const d = document.createElement("div"); d.textContent = "no series"; out.append(d); }
+    for (const r of j.data.result) {
+      const d = document.createElement("div"), a = document.createElement("span"), b = document.createElement("span");
+      a.textContent = JSON.stringify(r.metric).replace(/"/g, ""); b.textContent = r.value ? Number(r.value[1]).toPrecision(5) : "";
+      d.append(a, b); out.append(d);
+    }
+  } catch (e) { const d = document.createElement("div"); d.className = "err"; d.textContent = e.message; out.append(d); }
+});
+
+// ---------------------------------------------------------------- listen button
+$("#listen").addEventListener("click", () => {
+  const b = $("#listen");
+  if (!audio) {
+    startAudio();
+    nextStart = 0;
+    shown.length = 0;
+    b.setAttribute("aria-pressed", "true"); b.textContent = "stop";
+    $("#sound").textContent = "sound is on. it begins with the next bar, within a few seconds.";
+  } else {
+    audio.ctx.close(); audio = null; nextStart = 0; shown.length = 0;
+    b.setAttribute("aria-pressed", "false"); b.textContent = "listen";
+    $("#sound").textContent = "sound is off. nothing plays until you press listen.";
+  }
+});
+$("#vol").addEventListener("input", setVolume);
+
+status(); pollScore(); charts(); frame();
+setInterval(pollScore, 1500); setInterval(charts, 5000); setInterval(status, 5000);
+</script>
+</body>
+</html>
