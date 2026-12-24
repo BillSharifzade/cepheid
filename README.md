@@ -86,9 +86,11 @@ The chords are a fixed four-chord loop in D dorian, so calm music is always cons
 
 ## Measured results
 
-Everything in this section comes from `scripts/bench.sh`, which runs `cargo run --release --example bench` and prints these tables. It takes about two minutes.
+Everything in this section comes from `scripts/bench.sh`, which runs `cargo run --release --example bench` and prints these tables. The measurement takes about two minutes (108 seconds in one run), plus the release build the first time.
 
-Machine: 13th Gen Intel Core i7-13620H laptop, 15 GiB of memory, Linux 7.3.9, Rust 1.100.1. The run used 6 threads (cores 10 to 15) and the data was on a btrfs NVMe partition. **The machine was busy with other jobs during the run: the load average was 13.1, 20.5 and 20.3 before it and 13.5, 20.0 and 20.2 after it.** An idle machine should give better figures. An earlier run under a lighter load (load average 8.9 over one minute) gave query times about 3 times lower, and I did not keep its other figures.
+Machine: 13th Gen Intel Core i7-13620H laptop, 15 GiB of memory, Linux 7.3.9, Rust 1.100.1. The run used 6 threads (cores 10 to 15) and the data was on a btrfs NVMe partition.
+
+**Read the timings with the load in mind.** The machine was shared with other builds and tests the whole time. The load average was 23.2, 23.3 and 23.5 before the run reported below and 17.7, 22.0 and 23.0 after it. The sizes and the memory figure do not depend on load. The timings do. A run two hours earlier, from the same code, gave 1.19 million samples per second by label set (this run: 3.53 million) and 1.78 ms for the first query (this run: 0.60 ms). A third run, started at a lower priority while other jobs were busy, was 40 times slower. Treat the timings as rough, and rerun `scripts/bench.sh` on your own machine.
 
 **Storage.** Data set A is the demo service, scraped every 2 seconds for 2 hours: 52 series, 187,252 samples. Data set B is 10,000 synthetic series (half counters that grow by 0 to 40 per scrape, half gauges that move by hundredths) with 360 samples each at 10 seconds.
 
@@ -104,24 +106,24 @@ A is smooth and regular, which is the good case for this encoding. B is noisier 
 
 | path | batch size | samples per second |
 |---|---|---|
-| by label set, no fsync | 10,000 | 1,186,000 |
-| by series reference, no fsync | 10,000 | 6,164,000 |
-| by label set, fsync after every batch | 10,000 | 668,000 |
-| by label set, fsync after every batch | 500 | 160,000 |
-| by label set, no fsync | 500 | 1,356,000 |
+| by label set, no fsync | 10,000 | 3,534,000 |
+| by series reference, no fsync | 10,000 | 15,720,000 |
+| by label set, fsync after every batch | 10,000 | 1,881,000 |
+| by label set, fsync after every batch | 500 | 651,000 |
+| by label set, no fsync | 500 | 3,036,000 |
 
-"By label set" looks each series up from its labels, which is what a scraper does. "By series reference" skips that lookup, which is what a client that keeps ids can do. Recovery replays a log of 1.2 million samples in 0.27 seconds.
+"By label set" looks each series up from its labels, which is what a scraper does. "By series reference" skips that lookup, which is what a client that keeps ids can do. Recovery replayed a log of 1.2 million samples in 0.11 seconds.
 
 **Queries.** Median and 99th percentile of repeated runs, with the data in memory or in block files already written.
 
 | query | points returned | p50 ms | p99 ms |
 |---|---|---|---|
-| `sum(rate(http_requests_total[1m]))`, 1 h at 15 s, set A | 241 | 1.78 | 2.37 |
-| `sum by (route) (rate(http_requests_total[1m]))`, 1 h at 15 s, set A | 723 | 1.85 | 1.91 |
-| `histogram_quantile(0.95, sum by (le) (rate(..._bucket[1m])))`, 1 h at 15 s, set A | 241 | 8.45 | 9.04 |
-| `http_requests_total{code="500"}`, 2 h at 60 s, set A | 363 | 0.94 | 1.00 |
-| `sum(rate(bench_requests_total[5m]))`, 5,000 series, last 10 min at 30 s, set B | 21 | 83.65 | 101.10 |
-| `bench_temperature{id="7"}`, one series, 1 h at 30 s, set B | 121 | 0.05 | 0.09 |
+| `sum(rate(http_requests_total[1m]))`, 1 h at 15 s, set A | 241 | 0.60 | 0.77 |
+| `sum by (route) (rate(http_requests_total[1m]))`, 1 h at 15 s, set A | 723 | 0.59 | 0.73 |
+| `histogram_quantile(0.95, sum by (le) (rate(..._bucket[1m])))`, 1 h at 15 s, set A | 241 | 2.68 | 2.85 |
+| `http_requests_total{code="500"}`, 2 h at 60 s, set A | 363 | 0.30 | 0.37 |
+| `sum(rate(bench_requests_total[5m]))`, 5,000 series, last 10 min at 30 s, set B | 21 | 32.43 | 34.91 |
+| `bench_temperature{id="7"}`, one series, 1 h at 30 s, set B | 121 | 0.02 | 0.03 |
 
 **Memory.** 100,000 series with five labels each and ten samples each: resident memory grew by 56 MiB, which is 583 bytes per series. The series count limit is 500,000 by default, which would be about 280 MiB at this size. Longer label values and more samples cost more.
 
@@ -141,7 +143,7 @@ The tests analyse the sound. I have not listened to it, because this was built o
 
 ## Tests
 
-`cargo test` runs 118 tests in under a minute on this machine:
+`cargo test` runs 118 tests. Once built, they take about 25 seconds of run time on this machine when it is not busy (5 s for the 100 unit tests and 7 to 14 s for the audio tests in the runs I saw). A fresh clone passed all of them, plus `cargo fmt --check` and `cargo clippy --all-targets --all-features -- -D warnings`.
 
 * **Codec.** Property tests round-trip random samples, including NaNs with payloads, infinities, -0.0, extreme values and irregular timestamps. Hostile and truncated bytes must return an error and never panic or allocate without bound.
 * **Queries against a reference.** `tests/query_reference.rs` evaluates random queries with the engine and with a slow loop written separately, over data with counter resets, irregular timestamps and histograms, spread across blocks, the log and the head.

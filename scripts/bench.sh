@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Reproduces every performance figure in the README. Takes about two minutes.
+# Reproduces every performance figure in the README. Takes about two minutes, plus the first release build.
 # Usage: scripts/bench.sh [--quick]
 set -euo pipefail
 cd "$(dirname "$0")/.."
