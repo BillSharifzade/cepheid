@@ -38,6 +38,9 @@ fn sigkill_during_writes_never_loses_an_acknowledged_batch() {
             held >= last,
             "round {round}: {last} batches were acknowledged but only {held} survived"
         );
+        eprintln!(
+            "round {round}: killed after batch {last} was acknowledged, {held} batches recovered"
+        );
         durable = held;
     }
     assert!(durable > 200, "the writer made little progress: {durable}");

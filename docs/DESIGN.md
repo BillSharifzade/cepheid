@@ -131,7 +131,7 @@ Three queries feed the built-in arrangement, evaluated once per bar:
 
 | Signal | Default query | Becomes |
 |---|---|---|
-| traffic | `sum(rate(http_requests_total[12s]))` | the pulse: bells per bar, 1 to 9 |
+| traffic | `sum(rate(http_requests_total[12s]))` | the pulse: bells per bar, 1 to 8 |
 | latency | p95 from `http_request_duration_seconds_bucket` | register and density |
 | errors | 5xx rate over total rate | how far out of tune, 0 to 1 |
 
@@ -147,8 +147,8 @@ whatever its history.
 * The pulse is a bell. Its onsets are spread evenly over eight slots (a Euclidean rhythm), its
   pitches walk the scale near the current chord, and the walk is seeded by the absolute bar index
   so that a bar sounds the same in the live page and in an offline rendering of the same period.
-* Latency lowers the melody by up to an octave and adds notes to the chord, from three to six.
-* Errors add, in order: a detuned twin of each chord note (38 to 49 cents sharp or flat at the worst, which beats),
+* Latency lowers the melody by up to an octave and adds notes to the chord, from two to six.
+* Errors add, in order: a detuned twin of each chord note (up to 49 cents sharp or flat, which beats),
   a minor second above the root, a tritone above the root, bells that wander off the scale by a
   semitone, and a slightly sharp copy of the bass.
 * With no traffic, or no data, nothing plays.

@@ -34,7 +34,7 @@ pub struct Mood {
     pub traffic_ratio: f64,
     /// Latency relative to its typical level.
     pub latency_ratio: f64,
-    /// Pulses in the bar, 1 to 9: faster traffic, faster pulse.
+    /// Pulses in the bar, 1 to 8 (the bar has eight slots): faster traffic, faster pulse.
     pub pulse: u32,
     /// Semitones to move the melody: slower responses sit lower.
     pub register: f64,
@@ -66,7 +66,7 @@ impl Mood {
         let rt = ratio(traffic, base_traffic);
         let rl = ratio(latency, base_latency);
         let active = has_traffic && rt > 0.03;
-        let pulse = (3.0 + 2.5 * log2(rt)).round().clamp(1.0, 9.0) as u32;
+        let pulse = (3.0 + 2.5 * log2(rt)).round().clamp(1.0, 8.0) as u32;
         let register = (-2.4 * log2(rl)).round().clamp(-12.0, 7.0);
         let density = (3.0 + (1.1 * log2(rl)).round()).clamp(2.0, 6.0) as u32;
         let raw = errors

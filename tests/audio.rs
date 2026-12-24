@@ -89,11 +89,50 @@ fn a_chord_shows_every_chord_tone_and_a_detuned_twin_shows_its_offset() {
         event(0.0, 8.0, 57.3, 0.4, Inst::Pad),
     ];
     let a = render(&twin, 9.0, false);
-    let p = spectrum(&a.left[3 * RATE as usize..8 * RATE as usize], 65_536);
+    let p = spectrum(&a.left[3 * RATE as usize..8 * RATE as usize], 32_768);
     let lo = peak_hz(&p, f64::from(RATE), 215.0, 220.5);
     let hi = peak_hz(&p, f64::from(RATE), 221.5, 228.0);
     let cents = 1200.0 * (hi / lo).log2();
     assert!((cents - 30.0).abs() < 4.0, "twin is {cents:.1} cents away");
+}
+
+/// Largest ratio between the third difference of a sample and the typical third difference
+/// around it. A smooth signal has no outliers (ratios stay near 1 to 4). A step or a cut-off
+/// waveform produces a spike. Quiet stretches are ignored.
+fn click_score(x: &[f32]) -> f64 {
+    let d3: Vec<f64> = x
+        .windows(4)
+        .map(|w| f64::from(w[3]) - 3.0 * f64::from(w[2]) + 3.0 * f64::from(w[1]) - f64::from(w[0]))
+        .collect();
+    let half = 256;
+    let mut worst = 0.0f64;
+    let mut energy: f64 = d3.iter().take(2 * half).map(|v| v * v).sum();
+    for i in half..d3.len().saturating_sub(half) {
+        let local = (energy / (2 * half) as f64).sqrt();
+        if local > 1e-5 {
+            worst = worst.max(d3[i].abs() / local);
+        }
+        // Slide the window one sample.
+        energy += d3[i + half].powi(2) - d3[i - half].powi(2);
+        energy = energy.max(0.0);
+    }
+    worst
+}
+
+#[test]
+fn the_click_detector_finds_a_click_when_there_is_one() {
+    let (_, a) = piece();
+    let clean = click_score(&a.left);
+    let mut bad = a.left.clone();
+    let at = 20 * RATE as usize;
+    for v in &mut bad[at..] {
+        *v += 0.05; // a step of 0.05 FS, much smaller than the step that sounds like a pop
+    }
+    let stepped = click_score(&bad);
+    assert!(
+        stepped > 2.0 * clean && stepped > 12.0,
+        "clean {clean:.1}, with a step {stepped:.1}"
+    );
 }
 
 #[test]
@@ -106,14 +145,14 @@ fn no_clipping_no_clicks_and_a_sensible_level() {
         pcm.iter().all(|s| s.unsigned_abs() < 32_000),
         "a sample is at or near full scale"
     );
-    let mut worst = 0.0f32;
     for ch in [&a.left, &a.right] {
-        worst = ch
-            .windows(2)
-            .map(|w| (w[1] - w[0]).abs())
-            .fold(worst, f32::max);
+        let worst = click_score(ch);
+        eprintln!("click score {worst:.1}");
+        assert!(
+            worst < 12.0,
+            "a click: third difference {worst:.1} times its surroundings"
+        );
     }
-    assert!(worst < 0.1, "largest sample-to-sample jump {worst}");
     // Loudness of the stretch that has music in it, in 1-second windows.
     let win = RATE as usize;
     let levels: Vec<f64> = a
@@ -257,7 +296,7 @@ fn the_synthesiser_output_is_pinned() {
     assert_eq!(crc, PINNED, "synthesiser output changed");
 }
 
-const PINNED: u32 = 0;
+const PINNED: u32 = 0x097b_3335;
 
 fn crc32fast_like(pcm: &[i16]) -> u32 {
     // FNV-1a over the little-endian bytes: simple, and independent of the code under test.

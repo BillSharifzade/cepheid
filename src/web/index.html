@@ -268,7 +268,7 @@ function drawRoll() {
     const alive = now >= e.when && now <= e.when + e.dur + 1;
     const detuned = Math.abs(e.midi - Math.round(e.midi)) > 0.02;
     g.globalAlpha = Math.min(1, 0.3 + e.vel * 1.5) * (alive ? 1 : 0.7);
-    if (detuned) { g.strokeStyle = accent; g.setLineDash([3, 2]); g.strokeRect(x0, y(e.midi) - 2, Math.max(2, x1 - x0), 4); g.setLineDash([]); }
+    if (detuned) { g.strokeStyle = accent; g.lineWidth = 1.5; g.setLineDash([4, 2]); g.strokeRect(x0, y(e.midi) - 3, Math.max(3, x1 - x0), 6); g.setLineDash([]); g.lineWidth = 1; }
     else { g.fillStyle = e.inst === "bell" || e.inst === "glass" ? accent : e.inst === "sub" ? "#6a6a6a" : "#a8a8a8"; g.fillRect(x0, y(e.midi) - 2, Math.max(2, x1 - x0), 4); }
   }
   g.globalAlpha = 1;
