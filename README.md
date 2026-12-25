@@ -89,7 +89,7 @@ The audio is checked by analysis: peak at most 0.95 of full scale, no clicks, co
 
 ## Tests
 
-`cargo test` runs 119 tests ([docs/TESTING.md](docs/TESTING.md)): codec property tests with NaN payloads and hostile bytes, a query engine compared with a slow reference, and a crash test that kills a writer with SIGKILL 12 times. SIGKILL covers process death, not power loss.
+`cargo test` runs 120 tests ([docs/TESTING.md](docs/TESTING.md)): codec property tests with NaN payloads and hostile bytes, a query engine compared with a slow reference, and a crash test that kills a writer with SIGKILL 12 times. SIGKILL covers process death, not power loss.
 
 ## Design decisions
 

@@ -1,6 +1,6 @@
 # Testing
 
-`cargo test` runs 119 tests: 100 unit tests, 8 audio tests, 2 crash tests, 2 query-reference tests, 6 server tests and 1 test of the example voice. Once built they take about half a minute on a quiet machine.
+`cargo test` runs 120 tests: 101 unit tests, 8 audio tests, 2 crash tests, 2 query-reference tests, 6 server tests and 1 test of the example voice. Once built they take about half a minute on a quiet machine.
 
 ## Codec
 

@@ -247,7 +247,21 @@ pub struct Db {
     dir: PathBuf,
     opts: Options,
     state: RwLock<State>,
-    _lock: File,
+    _lock: DirLock,
+}
+
+/// The lock on the database directory, released when this is dropped.
+///
+/// Closing the file is not enough. If another thread is starting a program at that moment, the
+/// child holds a copy of every descriptor until it runs `exec`, and the lock lives as long as any
+/// copy does. Unlocking releases it at once.
+#[derive(Debug)]
+struct DirLock(File);
+
+impl Drop for DirLock {
+    fn drop(&mut self) {
+        let _ = self.0.unlock();
+    }
 }
 
 fn wal_dir(dir: &Path) -> PathBuf {
@@ -353,7 +367,7 @@ impl Db {
             dir: dir.to_owned(),
             opts,
             state: RwLock::new(st),
-            _lock: lock,
+            _lock: DirLock(lock),
         };
         db.maybe_flush()?;
         Ok(db)
@@ -669,6 +683,21 @@ fn set_last(v: &mut Vec<Ts>, id: SeriesId, t: Ts) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn closing_frees_the_directory_while_a_copy_of_the_lock_is_open() {
+        let dir = tempfile::tempdir().unwrap();
+        let db = Db::open(dir.path(), Options::default()).unwrap();
+        // What a program being started by another thread holds for a moment.
+        let copy = db._lock.0.try_clone().unwrap();
+        assert!(
+            Db::open(dir.path(), Options::default()).is_err(),
+            "one user at a time"
+        );
+        drop(db);
+        Db::open(dir.path(), Options::default()).unwrap();
+        drop(copy);
+    }
 
     fn labels(name: &str, i: u32) -> Labels {
         Labels::from_pairs([("__name__", name.to_owned()), ("i", i.to_string())])
