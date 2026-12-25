@@ -72,18 +72,18 @@ The chords are a fixed four-chord loop in D dorian, so calm music is always cons
 
 ## Measured results
 
-From `scripts/bench.sh`. Machine: i7-13620H laptop, 6 threads, shared with other work (load average about 23), data on btrfs over NVMe. Timings vary with load. Full tables and conditions are in [docs/BENCHMARKS.md](docs/BENCHMARKS.md).
+From `scripts/bench.sh`. Machine: i7-13620H laptop, 10 threads on performance cores, nothing else running, data on btrfs over NVMe. Full tables and conditions are in [docs/BENCHMARKS.md](docs/BENCHMARKS.md).
 
 | what | result |
 |---|---|
 | Storage, regular demo data (52 series, 2 h at 2 s) | 2.38 bytes per sample, including the index |
 | Storage, noisier synthetic data (10,000 series) | 4.48 bytes per sample |
-| Ingest, 10,000 samples per batch, by label set | 3.5 million samples per second |
-| Ingest, 500 samples per batch, fsync after every batch | 651,000 samples per second |
-| `sum by (route) (rate(...[1m]))` over 1 h at 15 s | 0.6 ms median |
-| `histogram_quantile` over 1 h at 15 s | 2.7 ms median |
+| Ingest, 10,000 samples per batch, by label set | 4.8 million samples per second |
+| Ingest, 500 samples per batch, fsync after every batch | 810,000 samples per second |
+| `sum by (route) (rate(...[1m]))` over 1 h at 15 s | 0.5 ms median |
+| `histogram_quantile` over 1 h at 15 s | 2.2 ms median |
 | Memory | 583 bytes per series (five labels, ten samples) |
-| Recovery, log of 1.2 million samples | 0.11 s |
+| Recovery, log of 1.2 million samples | 0.09 s |
 
 The audio is checked by analysis: peak at most 0.95 of full scale, no clicks, correct pitches in an FFT, and 33% of the energy outside the scale during an incident against 0.4% when calm. The tests check measurable properties. Whether the music is pleasant is for you to judge.
 
