@@ -760,7 +760,7 @@ mod tests {
     }
 
     fn start(cfg: ServerConfig) -> ServerHandle {
-        let l = bind_in_range("127.0.0.1", 41702..=41719).unwrap();
+        let l = bind_in_range("127.0.0.1", 21702..=21719).unwrap();
         let h: Arc<dyn Handler> = Arc::new(|r: &Request| match r.path.as_str() {
             "/echo" => Response::new(200, "application/octet-stream", r.body.clone()),
             "/panic" => std::panic::panic_any("boom"),
@@ -920,7 +920,7 @@ mod tests {
     #[test]
     fn the_client_handles_chunked_and_hostile_servers() {
         let serve_once = |payload: Vec<u8>| {
-            let l = bind_in_range("127.0.0.1", 41702..=41719).unwrap();
+            let l = bind_in_range("127.0.0.1", 21702..=21719).unwrap();
             let port = l.local_addr().unwrap().port();
             std::thread::spawn(move || {
                 if let Ok((mut s, _)) = l.accept() {

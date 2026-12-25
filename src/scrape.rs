@@ -212,7 +212,7 @@ mod tests {
 
     #[test]
     fn scraping_a_live_target_stores_samples_and_up() {
-        let l = crate::http::bind_in_range("127.0.0.1", 41702..=41719).unwrap();
+        let l = crate::http::bind_in_range("127.0.0.1", 21702..=21719).unwrap();
         let port = l.local_addr().unwrap().port();
         let srv = serve(
             l,
@@ -284,8 +284,8 @@ mod tests {
     #[test]
     fn instances_are_the_authority() {
         assert_eq!(
-            instance_of("http://127.0.0.1:41701/metrics"),
-            "127.0.0.1:41701"
+            instance_of("http://127.0.0.1:21701/metrics"),
+            "127.0.0.1:21701"
         );
         assert_eq!(instance_of("http://host"), "host");
     }

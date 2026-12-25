@@ -44,7 +44,7 @@ pub struct ServerSection {
 impl Default for ServerSection {
     fn default() -> Self {
         Self {
-            listen: "127.0.0.1:41700".into(),
+            listen: "127.0.0.1:21700".into(),
             allowed_hosts: Vec::new(),
             max_body_bytes: 8 << 20,
         }
@@ -277,7 +277,7 @@ mod tests {
             sync = "never"
             [[scrape]]
             job = "demo"
-            url = "http://127.0.0.1:41701/metrics"
+            url = "http://127.0.0.1:21701/metrics"
             interval = "2s"
             [music]
             traffic = "sum(rate(a[10s]))"

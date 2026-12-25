@@ -23,7 +23,7 @@ fn start(db: Db, now: i64) -> (ServerHandle, u16) {
         scrape::initial_status(&[]),
     );
     app.clock = Arc::new(move || now);
-    let l = http::bind_in_range("127.0.0.1", 41702..=41719).unwrap();
+    let l = http::bind_in_range("127.0.0.1", 21702..=21719).unwrap();
     let cfg = ServerConfig {
         max_body: 4096,
         ..ServerConfig::default()
@@ -438,13 +438,13 @@ fn serve_scrapes_the_demo_target_end_to_end() {
     std::fs::write(
         &cfg,
         format!(
-            "[server]\nlisten = \"127.0.0.1:41712\"\n[storage]\ndir = {:?}\n[[scrape]]\njob = \"demo\"\nurl = \"http://127.0.0.1:41713/metrics\"\ninterval = \"500ms\"\n",
+            "[server]\nlisten = \"127.0.0.1:21712\"\n[storage]\ndir = {:?}\n[[scrape]]\njob = \"demo\"\nurl = \"http://127.0.0.1:21713/metrics\"\ninterval = \"500ms\"\n",
             dir.path().join("data")
         ),
     )
     .unwrap();
     let target = bin()
-        .args(["demo-target", "--listen", "127.0.0.1:41713"])
+        .args(["demo-target", "--listen", "127.0.0.1:21713"])
         .stdout(Stdio::null())
         .spawn()
         .unwrap();
@@ -453,20 +453,20 @@ fn serve_scrapes_the_demo_target_end_to_end() {
         .stdout(Stdio::null())
         .spawn()
         .unwrap();
-    let status = wait_for(41712, "/api/status", |v| {
+    let status = wait_for(21712, "/api/status", |v| {
         v["ingested"].as_u64().unwrap_or(0) > 300 && v["targets"][0]["up"] == true
     });
     assert!(status["series"].as_u64().unwrap() > 50);
     let (st, v) = json(
-        41712,
+        21712,
         &format!("/api/query?query={}", enc("count(up{job=\"demo\"})")),
     );
     assert_eq!(st, 200);
     assert_eq!(v["data"]["result"][0]["value"][1], "1");
-    assert_eq!(get(41712, "/").status, 200);
+    assert_eq!(get(21712, "/").status, 200);
     // Take the target away: the next scrapes mark it down.
     reap(target);
-    wait_for(41712, "/api/status", |v| v["targets"][0]["up"] == false);
+    wait_for(21712, "/api/status", |v| v["targets"][0]["up"] == false);
     reap(server);
     assert!(Path::new(&dir.path().join("data/wal")).exists());
 }

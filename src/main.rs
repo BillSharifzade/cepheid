@@ -52,7 +52,7 @@ enum Command {
     /// Serve only the simulated service's /metrics.
     DemoTarget {
         /// Address to listen on.
-        #[arg(long, default_value = "127.0.0.1:41701")]
+        #[arg(long, default_value = "127.0.0.1:21701")]
         listen: String,
     },
     /// Fill a database with simulated history, as if it had been scraping.
@@ -279,10 +279,10 @@ fn start_target(listen: &str) -> Result<http::ServerHandle> {
 }
 
 fn demo(dir: &Path) -> Result<()> {
-    let target = start_target("127.0.0.1:41701")?;
+    let target = start_target("127.0.0.1:21701")?;
     let mut cfg = Config::parse("")?;
     cfg.storage.dir = dir.to_string_lossy().into_owned();
-    cfg.server.listen = "127.0.0.1:41700".into();
+    cfg.server.listen = "127.0.0.1:21700".into();
     cfg.scrape.push(ScrapeSection {
         job: "demo".into(),
         url: format!("http://{}/metrics", target.addr()),

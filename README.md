@@ -16,7 +16,7 @@ You need Rust 1.89 or later and a Unix system.
 cargo run --release -- demo
 ```
 
-Open <http://127.0.0.1:41700/>. The demo runs a fake service on port 41701 and scrapes it every two seconds. About 75 seconds in, the service has an incident that lasts about a minute, and it repeats every four minutes. The page shows live charts, the scheduled notes and a sentence for each bar. Press **listen** to hear it. Nothing sounds until you do, and there is a volume control.
+Open <http://127.0.0.1:21700/>. The demo runs a fake service on port 21701 and scrapes it every two seconds. About 75 seconds in, the service has an incident that lasts about a minute, and it repeats every four minutes. The page shows live charts, the scheduled notes and a sentence for each bar. Press **listen** to hear it. Nothing sounds until you do, and there is a volume control.
 
 ![The web page during an incident, with the sound off.](assets/page.png)
 
@@ -26,7 +26,7 @@ To run it against your own services, write a configuration and start `serve`:
 
 ```toml
 [server]
-listen = "127.0.0.1:41700"
+listen = "127.0.0.1:21700"
 
 [storage]
 dir = "data"
