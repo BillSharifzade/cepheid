@@ -13,6 +13,8 @@ h1,h2,h3,p{margin:0}
 header{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 24px;padding-bottom:20px;border-bottom:1px solid var(--rule)}
 h1{font-size:18px;font-weight:600;letter-spacing:.02em}
 .sub,.meta{color:var(--mute);font-size:12px}
+.roll-note{margin-top:8px}
+#qform{margin-top:16px}
 header .meta{margin-left:auto}
 section{padding:28px 0;border-bottom:1px solid var(--rule)}
 .label{font-size:11px;font-weight:400;text-transform:uppercase;letter-spacing:.14em;color:var(--dim);margin-bottom:14px}
@@ -62,14 +64,14 @@ a{color:var(--mute)}a:hover{color:var(--fg)}
   <p class="say" id="say" aria-live="polite">Waiting for data.</p>
   <div class="controls">
     <button id="listen" type="button" aria-pressed="false">listen</button>
-    <span><label for="vol">volume</label> <input id="vol" type="range" min="0" max="100" value="40"></span>
+    <span><label for="vol">volume</label> <input id="vol" type="range" min="0" max="100" value="70"></span>
     <span class="meta" id="sound">sound is off. nothing plays until you press listen.</span>
   </div>
 </section>
 <section aria-labelledby="h-roll">
   <h2 class="label" id="h-roll">the score, as it plays</h2>
   <canvas id="roll" role="img" aria-label="Piano roll of the notes being played. The log below says the same in words."></canvas>
-  <p class="meta" style="margin-top:8px">pink notes are bells, one per pulse. grey are the chord. dashed outlines are notes pulled out of tune by errors.</p>
+  <p class="meta roll-note">pink notes are bells, one per pulse. grey are the chord. dashed outlines are notes pulled out of tune by errors.</p>
 </section>
 <section aria-labelledby="h-sig">
   <h2 class="label" id="h-sig">the signals, last 15 minutes</h2>
@@ -87,7 +89,7 @@ a{color:var(--mute)}a:hover{color:var(--fg)}
   <h2 class="label" id="h-q">query</h2>
   <details>
     <summary>run a query against the stored data</summary>
-    <form id="qform" style="margin-top:16px">
+    <form id="qform">
       <label for="q" class="sr">query</label>
       <input type="text" id="q" value="sum by (route) (rate(http_requests_total[1m]))" spellcheck="false" autocomplete="off">
     </form>
@@ -108,6 +110,7 @@ const BAR = 4;
 let cfg = null;            // queries from /api/status
 let inst = null, master = 0.5;
 let lastBar = -1;          // newest bar already scheduled
+let soundPending = false;  // sound is on but no bar has started yet
 let nextStart = 0;         // clock time at which the next bar begins
 const shown = [];          // {t, dur, midi, vel, inst, pan} on the page clock
 let audio = null;          // {ctx, out, ...} once listening
@@ -165,8 +168,8 @@ function startAudio() {
   const bus = ctx.createGain(), wet = ctx.createGain(), dry = ctx.createGain(), conv = ctx.createConvolver();
   conv.buffer = room(ctx); wet.gain.value = 0.22; dry.gain.value = 0.85;
   bus.connect(dry); bus.connect(conv); conv.connect(wet);
-  dry.connect(limiter); wet.connect(limiter); limiter.connect(volume); volume.connect(ctx.destination);
-  audio = {ctx, bus, volume};
+  dry.connect(volume); wet.connect(volume); volume.connect(limiter); limiter.connect(ctx.destination);
+  audio = {ctx, bus, volume, limiter};
   setVolume();
   ctx.resume();
 }
@@ -227,6 +230,7 @@ function fmtErr(v) { return v == null ? "-" : (v * 100).toFixed(v < 0.1 ? 1 : 0)
 function note(b, start) {
   const delay = Math.max(0, (start - clock()) * 1000);
   setTimeout(() => {
+    if (audio && soundPending) { soundPending = false; $("#sound").textContent = "sound is on."; }
     const say = $("#say");
     if (say.dataset.text !== b.text) { say.dataset.text = b.text; say.textContent = b.text; }
     const li = document.createElement("li");
@@ -333,9 +337,10 @@ $("#listen").addEventListener("click", () => {
     nextStart = 0;
     shown.length = 0;
     b.setAttribute("aria-pressed", "true"); b.textContent = "stop";
-    $("#sound").textContent = "sound is on. it begins with the next bar, within a few seconds.";
+    soundPending = true;
+    $("#sound").textContent = "sound is on. the first note comes with the next bar, within a few seconds.";
   } else {
-    audio.ctx.close(); audio = null; nextStart = 0; shown.length = 0;
+    audio.ctx.close(); audio = null; nextStart = 0; shown.length = 0; soundPending = false;
     b.setAttribute("aria-pressed", "false"); b.textContent = "listen";
     $("#sound").textContent = "sound is off. nothing plays until you press listen.";
   }

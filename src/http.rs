@@ -19,7 +19,7 @@ use crate::error::{Error, Result};
 /// A parsed request.
 #[derive(Debug, Clone)]
 pub struct Request {
-    /// `GET` or `POST`.
+    /// `GET` or `POST`. A `HEAD` request is passed on as `GET` and answered without a body.
     pub method: String,
     /// Path without the query string.
     pub path: String,
@@ -216,24 +216,35 @@ pub fn serve(
 fn refuse(mut stream: TcpStream) {
     let _ = stream.set_nonblocking(false);
     let _ = stream.set_write_timeout(Some(Duration::from_millis(200)));
-    let _ = write_response(&mut stream, &Response::text(503, "too many connections\n"));
+    let _ = write_response(
+        &mut stream,
+        &Response::text(503, "too many connections\n"),
+        false,
+    );
 }
 
 fn connection(mut stream: TcpStream, handler: &dyn Handler, cfg: &ServerConfig) {
     let _ = stream.set_nonblocking(false);
     let _ = stream.set_nodelay(true);
     let deadline = Instant::now() + cfg.request_timeout;
+    let mut head_only = false;
     let resp = match read_request(&mut stream, cfg, deadline) {
-        Ok(req) => match check_origin(&req, cfg) {
+        Ok(mut req) => match check_origin(&req, cfg) {
             Some(denied) => denied,
-            None => catch_unwind(AssertUnwindSafe(|| handler.handle(&req)))
-                .unwrap_or_else(|_| Response::text(500, "internal error\n")),
+            None => {
+                if req.method == "HEAD" {
+                    head_only = true;
+                    req.method = "GET".to_owned();
+                }
+                catch_unwind(AssertUnwindSafe(|| handler.handle(&req)))
+                    .unwrap_or_else(|_| Response::text(500, "internal error\n"))
+            }
         },
         Err(HttpError::Closed) => return,
         Err(HttpError::Status(code, msg)) => Response::text(code, format!("{msg}\n")),
     };
     let _ = stream.set_write_timeout(Some(cfg.write_timeout));
-    let _ = write_response(&mut stream, &resp);
+    let _ = write_response(&mut stream, &resp, head_only);
     let _ = stream.shutdown(std::net::Shutdown::Both);
 }
 
@@ -366,7 +377,7 @@ fn parse_head(head: &str) -> std::result::Result<Request, HttpError> {
     if version != "HTTP/1.1" && version != "HTTP/1.0" {
         return Err(HttpError::Status(505, "unsupported HTTP version"));
     }
-    if method != "GET" && method != "POST" {
+    if method != "GET" && method != "HEAD" && method != "POST" {
         return Err(HttpError::Status(405, "method not allowed"));
     }
     if !target.starts_with('/') || target.bytes().any(|b| b.is_ascii_control() || b == b' ') {
@@ -460,7 +471,7 @@ fn reason(status: u16) -> &'static str {
     }
 }
 
-fn write_response(stream: &mut TcpStream, r: &Response) -> std::io::Result<()> {
+fn write_response(stream: &mut TcpStream, r: &Response, head_only: bool) -> std::io::Result<()> {
     let mut head = format!(
         "HTTP/1.1 {} {}\r\nContent-Type: {}\r\nContent-Length: {}\r\nConnection: close\r\n\
          X-Content-Type-Options: nosniff\r\nCache-Control: no-store\r\n",
@@ -476,7 +487,9 @@ fn write_response(stream: &mut TcpStream, r: &Response) -> std::io::Result<()> {
     }
     head.push_str("\r\n");
     stream.write_all(head.as_bytes())?;
-    stream.write_all(&r.body)?;
+    if !head_only {
+        stream.write_all(&r.body)?;
+    }
     stream.flush()
 }
 

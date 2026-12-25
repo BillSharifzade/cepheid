@@ -143,6 +143,15 @@ fn the_page_the_score_and_the_wav_agree_with_the_library() {
     assert_eq!(one.status, 200);
     let html = String::from_utf8(one.body).unwrap();
     assert!(html.contains("<canvas") && !html.contains("__NONCE__"));
+    // The policy has no 'unsafe-inline', so inline style attributes and event handlers would be
+    // blocked by the browser. The page must not contain any.
+    assert!(
+        !html.contains(" style=\""),
+        "the page has a style attribute"
+    );
+    assert!(
+        !html.contains(" onclick=") && !html.contains(" onload=") && !html.contains(" oninput=")
+    );
     assert_ne!(html, String::from_utf8(two.body).unwrap());
 
     // The score the page plays is the score the library composes.
@@ -215,6 +224,47 @@ fn the_page_the_score_and_the_wav_agree_with_the_library() {
     let (_, a) = json(port, "/api/score?bars=6");
     let (_, b) = json(port, "/api/score?bars=6");
     assert_eq!(a["events"], b["events"]);
+    srv.shutdown();
+}
+
+#[test]
+fn head_is_answered_like_get_without_a_body() {
+    let dir = tempfile::tempdir().unwrap();
+    let db = simulated_db(dir.path(), 30, 1);
+    let (srv, port) = start(db, START + 30_000);
+    let raw = |method: &str, path: &str| {
+        let mut s = TcpStream::connect(("127.0.0.1", port)).unwrap();
+        write!(
+            s,
+            "{method} {path} HTTP/1.1\r\nHost: 127.0.0.1:{port}\r\n\r\n"
+        )
+        .unwrap();
+        let mut out = Vec::new();
+        s.read_to_end(&mut out).unwrap();
+        let at = out.windows(4).position(|w| w == b"\r\n\r\n").unwrap();
+        (
+            String::from_utf8_lossy(&out[..at]).into_owned(),
+            out.len() - at - 4,
+        )
+    };
+    let (head, body) = raw("HEAD", "/api/status");
+    let (get_head, get_body) = raw("GET", "/api/status");
+    assert!(head.starts_with("HTTP/1.1 200"), "{head}");
+    assert_eq!(body, 0);
+    assert!(get_body > 0);
+    let len = |h: &str| {
+        h.lines()
+            .find(|l| l.starts_with("Content-Length"))
+            .map(str::to_owned)
+    };
+    assert!(len(&head).is_some());
+    assert_eq!(len(&head).is_some(), len(&get_head).is_some());
+    assert!(raw("HEAD", "/nope").0.starts_with("HTTP/1.1 404"));
+    assert!(
+        raw("HEAD", "/api/v1/push").0.starts_with("HTTP/1.1 405"),
+        "push is POST only"
+    );
+    assert!(raw("DELETE", "/").0.starts_with("HTTP/1.1 405"));
     srv.shutdown();
 }
 
