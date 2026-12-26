@@ -5,6 +5,7 @@ edition = "2024"
 rust-version = "1.89"
 description = "A time-series database that scrapes Prometheus metrics and plays them as music."
 license = "MIT OR Apache-2.0"
+repository = "https://github.com/BillSharifzade/cepheid"
 readme = "README.md"
 keywords = ["metrics", "time-series", "prometheus", "audio", "gorilla"]
 categories = ["database-implementations", "multimedia::audio"]
